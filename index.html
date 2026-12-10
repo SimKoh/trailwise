@@ -100,7 +100,7 @@ button{cursor:pointer}
   <div class="stats" id="stats"></div>
   <div class="sec">Nächste 12 Monate</div>
   <div class="strip" id="strip"></div>
-  <div class="sec">Demnächst</div>
+  <div class="sec" id="upHd">Demnächst</div>
   <div class="list" id="upList"></div>
 </main>
 
@@ -265,23 +265,7 @@ const eur=n=>n.toLocaleString('de-DE',{style:'currency',currency:'EUR'});
 // ---- Speicher & Migration ----
 let S;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-function sample(){
-  const y=today().getFullYear(),ds=(m,d)=>iso(addD(addM(today(),m),d));
-  const c=[['Telefon & Internet',1],['Unterhaltung',3],['Shopping',0],['Sonstiges',7]].map(([n,i])=>({id:uid(),name:n,color:COLS[i]}));
-  const a=[uid(),uid(),uid(),uid(),uid()];
-  return{v:2,sample:true,cats:c,acc:[
-    {id:a[0],name:'Telekom Kundencenter',url:'https://www.telekom.de',catId:c[0].id,login:'max@beispiel.de',opened:(y-3)+'-04-12',purpose:'DSL-Anschluss zu Hause',data:['email','name','adresse','geburt','iban'],tfa:true,status:'aktiv',notes:''},
-    {id:a[1],name:'Netflix',url:'https://www.netflix.com',catId:c[1].id,login:'max@beispiel.de',opened:(y-2)+'-11-03',purpose:'Streaming',data:['email','karte'],tfa:false,status:'aktiv',notes:''},
-    {id:a[2],name:'Spotify',url:'https://www.spotify.com',catId:c[1].id,login:'max@beispiel.de',opened:(y-5)+'-01-15',purpose:'Musik',data:['email','name','paypal'],tfa:false,status:'aktiv',notes:''},
-    {id:a[3],name:'Amazon',url:'https://www.amazon.de',catId:c[2].id,login:'max@beispiel.de',opened:(y-8)+'-02-20',purpose:'Online-Einkäufe',data:['email','name','adresse','telefon','paypal','karte'],tfa:true,status:'aktiv',notes:''},
-    {id:a[4],name:'Fotografie-Forum',url:'',catId:c[3].id,login:'max_fotos',opened:(y-6)+'-07-01',purpose:'Frage zu einem Objektiv',data:['email'],tfa:false,status:'loeschen',notes:'Seit Jahren nicht genutzt'}],
-   con:[
-    {id:uid(),name:'DSL 100',provider:'Telekom',accId:a[0],kind:'abo',start:ds(-22,10),minTerm:24,renew:0,noticeN:1,noticeU:'m',end:'',cost:44.95,interval:'m',remind:30,cancelled:false,notes:'Nach 24 Monaten monatlich kündbar'},
-    {id:uid(),name:'Netflix Standard',provider:'Netflix',accId:a[1],kind:'abo',start:ds(-14,2),minTerm:0,renew:1,noticeN:0,noticeU:'d',end:'',cost:13.99,interval:'m',remind:3,cancelled:false,notes:''},
-    {id:uid(),name:'Kfz-Haftpflicht',provider:'HUK-Coburg',accId:'',kind:'abo',start:(y-2)+'-01-01',minTerm:12,renew:12,noticeN:1,noticeU:'m',end:'',cost:412,interval:'y',remind:21,cancelled:false,notes:''},
-    {id:uid(),name:'Waschmaschine',provider:'MediaMarkt',accId:'',kind:'garantie',start:'',minTerm:0,renew:0,noticeN:0,noticeU:'d',end:ds(2,5),cost:0,interval:'once',remind:30,cancelled:false,notes:'Rechnung im Ordner Haushalt'},
-    {id:uid(),name:'Personalausweis',provider:'Bürgeramt',accId:'',kind:'ablauf',start:'',minTerm:0,renew:0,noticeN:0,noticeU:'d',end:ds(7,0),cost:0,interval:'once',remind:60,cancelled:false,notes:''}]};
-}
+const empty=()=>({v:2,sample:false,cats:[],acc:[],con:[]});
 function migrate(d){
   d.acc=Array.isArray(d.acc)?d.acc:[];d.con=Array.isArray(d.con)?d.con:[];
   if(!Array.isArray(d.cats)){d.cats=[];const m={};
@@ -289,7 +273,7 @@ function migrate(d){
       if(!m[n]){m[n]={id:uid(),name:n,color:COLS[d.cats.length%COLS.length]};d.cats.push(m[n])}a.catId=m[n].id;delete a.cat})}
   d.v=2;return d;
 }
-try{const r=localStorage.getItem(KEY)||localStorage.getItem(OLDKEY);S=r?migrate(JSON.parse(r)):sample()}catch(e){S=sample()}
+try{const r=localStorage.getItem(KEY)||localStorage.getItem(OLDKEY);S=r?migrate(JSON.parse(r)):empty()}catch(e){S=empty()}
 
 // ---- Fristen ----
 function deadline(c){
@@ -351,7 +335,7 @@ function renderStart(){
   fixed.forEach((x,i)=>{const s=state(x.c,x.d)[0];if(x.d.date<e)h+=`<button class="d ${s}" style="left:max(9px,${s==='late'?0:pc(x.d.date)}%);bottom:${12+(i%3)*18}px" aria-label="${esc(x.c.name)} am ${fmt(x.d.date)}" data-a="con" data-id="${esc(x.c.id)}"></button>`});
   $('strip').innerHTML=h;
   $('upList').innerHTML=items.length?items.slice(0,8).map(x=>conRow(x.c,x.d)).join(''):'';
-  $('upList').className=items.length?'list':'';
+  $('upList').className=items.length?'list':'';$('upHd').hidden=!items.length;
   $('sampleBar').innerHTML=S.sample?'<div class="sample"><span>Das sind Beispieleinträge.</span><button class="tbtn" data-a="clrsample">Entfernen</button></div>':'';
 }
 function renderAcc(){
@@ -504,9 +488,9 @@ document.addEventListener('click',e=>{
     case'catdel':{if(!arm(b,'Wirklich löschen?'))break;const old=snapshot();S.cats=S.cats.filter(c=>c.id!==id);S.acc.forEach(x=>{if(x.catId===id)x.catId=''});if(accF===id)accF='all';save();render();showCats();toast('Kategorie gelöscht',()=>{S=old});break}
     case'cancel':{const c=S.con.find(x=>x.id===id);c.cancelled=!c.cancelled;save();render();showCon(id);toast(c.cancelled?'Als gekündigt markiert':'Wieder aktiv');break}
     case'undo':if(undo){undo();undo=null;save();render();closeSheet();$('toast').innerHTML=''}break;
-    case'clrsample':{const old=snapshot();S={v:2,acc:[],con:[],cats:[],sample:false};accF='all';save();render();toast('Beispiele entfernt',()=>{S=old});break}
+    case'clrsample':{const old=snapshot();S=empty();accF='all';save();render();toast('Beispiele entfernt',()=>{S=old});break}
     case'wipe':openSheet(`${head('Alles löschen?')}<p class="note" style="margin:0 4px 14px">Alle Accounts, Verträge und Kategorien werden aus diesem Browser entfernt. Exportiere vorher eine Sicherung, wenn du sie behalten willst.</p><button class="danger armed" data-a="wipego">Endgültig löschen</button>`);break;
-    case'wipego':{closeSheet();const old=snapshot();S={v:2,acc:[],con:[],cats:[],sample:false};accF='all';save();render();toast('Alles gelöscht',()=>{S=old});break}
+    case'wipego':{closeSheet();const old=snapshot();S=empty();accF='all';save();render();toast('Alles gelöscht',()=>{S=old});break}
     case'exp':deliver(JSON.stringify({app:'trailwise',version:2,exported:iso(today()),cats:S.cats,acc:S.acc,con:S.con},null,2),'trailwise-'+iso(today())+'.json','application/json','Sicherung');break;
     case'ics':makeIcs();break;
     case'noti':askNoti();break;
